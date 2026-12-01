@@ -1,0 +1,280 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Traffic System</title>
+
+<style>
+body {
+    background: #182230;
+    color: white;
+    font-family: Arial, sans-serif;
+    text-align: center;
+    margin: 20px;
+}
+
+canvas {
+    background: #668967;
+    width: 100%;
+    max-width: 900px;
+    border-radius: 12px;
+}
+
+button {
+    padding: 14px 20px;
+    margin: 8px;
+    border: 0;
+    border-radius: 8px;
+    color: white;
+    cursor: pointer;
+    font-size: 16px;
+}
+
+button:disabled {
+    opacity: .5;
+    cursor: default;
+}
+
+.blue { background: #2563eb; }
+.green { background: #16a34a; }
+.purple { background: #7c3aed; }
+
+#status {
+    color: #86efac;
+    font-size: 20px;
+}
+
+#timer {
+    font-size: 24px;
+}
+
+footer {
+    color: #94a3b8;
+    margin-top: 25px;
+}
+</style>
+</head>
+
+<body>
+
+<h1>SMART TRAFFIC SYSTEM</h1>
+<p>Mobilidade urbana inteligente e acessível</p>
+
+<canvas id="scene" width="900" height="400"></canvas>
+
+<h2 id="status" aria-live="polite">
+    Sistema ativo | Trânsito livre
+</h2>
+
+<p id="timer">Aguardando sensores</p>
+
+<button class="blue" onclick="vehicle()">
+    🚗 Detectar veículo
+</button>
+
+<button class="green" id="normal"
+        onclick="cross(false)">
+    🚶 Detectar pedestre
+</button>
+
+<button class="purple" id="accessible"
+        onclick="cross(true)">
+    ♿ Travessia acessível
+</button>
+
+<footer>
+    Desenvolvido por Mirella Oliveira
+    <p>Smart Cities • Automação • Acessibilidade</p>
+    <p>Protótipo educacional com sensores simulados.</p>
+</footer>
+
+<script>
+const canvas = document.getElementById("scene");
+const ctx = canvas.getContext("2d");
+
+const status = document.getElementById("status");
+const timer = document.getElementById("timer");
+
+let carX = 0;
+let personY = 345;
+
+let phase = "green";
+let walking = false;
+let waiting = false;
+let accessible = false;
+let busy = false;
+let remaining = 0;
+
+function rect(x, y, w, h, color) {
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y, w, h);
+}
+
+function circle(x, y, r, color) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+}
+
+function draw() {
+    rect(0, 0, 900, 400, "#668967");
+    rect(0, 100, 900, 200, "#41464d");
+
+    rect(0, 80, 900, 20, "#bbbbbb");
+    rect(0, 300, 900, 20, "#bbbbbb");
+
+    for (let x = 0; x < 900; x += 60) {
+        if (x < 390 || x > 480)
+            rect(x, 198, 30, 4, "#efce63");
+    }
+
+    for (let y = 105; y < 290; y += 25) {
+        rect(420, y, 60, 15, "white");
+    }
+
+    rect(395, 105, 5, 90, "white");
+
+    // Semáforo dos veículos
+    rect(350, 5, 50, 115, "#111827");
+
+    circle(375, 25, 15,
+        phase === "red" ? "#ef4444" : "#633333");
+
+    circle(375, 62, 15,
+        phase === "yellow" ? "#facc15" : "#665522");
+
+    circle(375, 98, 15,
+        phase === "green" ? "#22c55e" : "#225533");
+
+    // Semáforo dos pedestres
+    rect(500, 330, 90, 45, "#111827");
+
+    circle(525, 352, 15,
+        walking ? "#633333" : "#ef4444");
+
+    circle(565, 352, 15,
+        walking ? "#22c55e" : "#225533");
+
+    // Veículo
+    rect(carX, 130, 90, 44, "#3498db");
+    rect(carX + 25, 135, 40, 34, "#a9d6e5");
+    rect(carX + 84, 134, 6, 10, "#fff8bc");
+    rect(carX + 84, 160, 6, 10, "#fff8bc");
+
+    // Pedestres
+    if (waiting || walking) {
+        ctx.font = "36px Arial";
+        ctx.textAlign = "center";
+        ctx.fillText(
+            accessible ? "♿" : "🚶",
+            450, personY
+        );
+    }
+}
+
+function vehicle() {
+    if (!busy) {
+        status.textContent =
+            "Veículo detectado | Passagem liberada";
+    }
+}
+
+function cross(mode) {
+    if (busy) return;
+
+    busy = true;
+    accessible = mode;
+    waiting = true;
+    personY = 345;
+
+    document.getElementById("normal").disabled = true;
+    document.getElementById("accessible").disabled = true;
+
+    phase = "yellow";
+
+    status.textContent =
+        "Pedestre detectado | Preparando travessia";
+
+    timer.textContent = "Aguarde";
+
+    setTimeout(() => {
+        phase = "red";
+        status.textContent =
+            "Verificando segurança da faixa";
+
+        setTimeout(checkLane, 1500);
+    }, 3000);
+}
+
+function checkLane() {
+    if (carX > 305 && carX < 480) {
+        setTimeout(checkLane, 100);
+        return;
+    }
+
+    waiting = false;
+    walking = true;
+    remaining = accessible ? 20 : 10;
+
+    status.textContent = accessible
+        ? "Travessia acessível liberada"
+        : "Travessia liberada";
+
+    timer.textContent = remaining + " segundos";
+}
+
+function finish() {
+    walking = false;
+    status.textContent = "Faixa desocupada";
+    timer.textContent = "Intervalo de segurança";
+
+    setTimeout(() => {
+        busy = false;
+        phase = "green";
+
+        document.getElementById("normal").disabled = false;
+        document.getElementById("accessible").disabled = false;
+
+        status.textContent =
+            "Sistema ativo | Trânsito livre";
+
+        timer.textContent = "Aguardando sensores";
+    }, 2000);
+}
+
+let last = performance.now();
+
+function animate(now) {
+    const dt = Math.min((now - last) / 1000, 0.05);
+    last = now;
+
+    if (phase === "green" || carX > 305) {
+        carX += 140 * dt;
+    } else {
+        carX = Math.min(carX + 140 * dt, 305);
+    }
+
+    if (carX > 920) carX = -100;
+
+    if (walking) {
+        personY -= (accessible ? 15 : 30) * dt;
+        remaining = Math.max(0, remaining - dt);
+
+        timer.textContent =
+            Math.ceil(remaining) + " segundos";
+
+        if (personY <= 45) finish();
+    }
+
+    draw();
+    requestAnimationFrame(animate);
+}
+
+requestAnimationFrame(animate);
+</script>
+
+</body>
+</html>
